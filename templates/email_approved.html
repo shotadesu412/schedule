@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body { font-family: sans-serif; line-height: 1.6; }
+  .container { padding: 20px; border: 1px solid #ddd; border-radius: 5px; max-width: 600px; }
+  .header { font-size: 20px; color: #4CAF50; }
+  .content-table { width: 100%; border-collapse: collapse; }
+  .content-table td { padding: 8px; border-top: 1px solid #eee; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <p class="header">コマ振替リクエストが承認されました</p>
+    <p>{{ request.student_name }} 様</p>
+    <p>ご申請いただいたコマの振替が承認されましたので、以下の通りお知らせいたします。</p>
+    <hr>
+    <h3>変更内容</h3>
+    <table class="content-table">
+      <tr>
+        <td><strong>元のコマ</strong></td>
+        <td>{{ request.original_event_title }}</td>
+      </tr>
+      <tr>
+        <td><strong>元の日時</strong></td>
+        <td>{{ request.original_event_start | replace('T', ' ') }}</td>
+      </tr>
+      <tr>
+        <td><strong>新しい日時</strong></td>
+        <td><strong>{{ request.new_start | replace('T', ' ') }}</strong></td>
+      </tr>
+    </table>
+    <hr>
+    <p>お間違えのないよう、ご確認をお願いいたします。</p>
+    <p>--<br>〇〇塾</p>
+  </div>
+</body>
+</html>
