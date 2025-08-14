@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>管理者ページ</title>
+<style>
+  body { font-family: sans-serif; padding: 20px; }
+  h2 { border-bottom: 2px solid #4CAF50; padding-bottom: 10px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 20px; font-size: 14px; }
+  th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+  th { background-color: #f2f2f2; }
+  tr:nth-child(even) { background-color: #f9f9f9; }
+  .status-pending { font-weight: bold; color: #ffa500; }
+  .status-approved { color: #28a745; }
+  .status-rejected { color: #dc3545; }
+  button { padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; color: white; }
+  .btn-approve { background-color: #28a745; }
+  .btn-reject { background-color: #dc3545; }
+</style>
+</head>
+<body>
+  <h2>振替リクエスト一覧</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>生徒名 / メールアドレス</th>
+        <th>元のコマ情報</th>
+        <th>希望コマ情報</th>
+        <th>コメント</th>
+        <th>ステータス</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if not requests %}
+      <tr>
+        <td colspan="7" style="text-align: center; padding: 20px;">現在、新しいリクエストはありません。</td>
+      </tr>
+      {% endif %}
+
+      {% for req in requests %}
+      <tr>
+        <td>{{ req.id }}</td>
+        <td>
+          {{ req.student_name }}<br>
+          <small>{{ req.student_email }}</small>
+        </td>
+        <td>
+          {{ req.original_event_title }}<br>
+          <small>日時: {{ req.original_event_start | replace('T', ' ') }}</small>
+        </td>
+        <td>
+          <small>日時: {{ req.new_start | replace('T', ' ') }}</small>
+        </td>
+        <td>{{ req.comment }}</td>
+        <td>
+          <span class="status-{{ req.status }}">{{ req.status }}</span>
+        </td>
+        <td>
+          
+            {% if req.status == 'pending' %}
+    <button onclick="updateStatus('{{ req.id }}', 'approved')">承認</button>
+    <button onclick="updateStatus('{{ req.id }}', 'rejected')">却下</button>
+{% endif %}
+
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+<script>
+function updateStatus(requestId, status) {
+    const actionText = status === 'approved' ? '承認' : '却下';
+    if (!confirm(`リクエストID: ${requestId} を「${actionText}」します。よろしいですか？`)) {
+        return;
+    }
+
+    fetch('/api/admin/update_request_status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ request_id: requestId, status: status })
+    })
+    .then(response => response.json())
+    .then(data => {
+        alert(data.message);
+        location.reload(); // ページを再読み込みして表示を更新
+    });
+}
+</script>
+</body>
+</html>

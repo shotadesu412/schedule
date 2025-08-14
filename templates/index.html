@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>コマ振替システム</title>
+<meta charset='utf-8' />
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
+<style>
+  body { font-family: sans-serif; }
+  #calendar { max-width: 1100px; margin: 40px auto; }
+  .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); }
+  .modal-content { background-color: #fefefe; margin: 15% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 500px; }
+  .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; }
+  .close:hover, .close:focus { color: black; text-decoration: none; cursor: pointer; }
+  input[type=text], input[type=email], textarea { width: 95%; padding: 12px; border: 1px solid #ccc; border-radius: 4px; resize: vertical; }
+  button { background-color: #4CAF50; color: white; padding: 12px 20px; border: none; border-radius: 4px; cursor: pointer; }
+  button:hover { background-color: #45a049; }
+</style>
+</head>
+<body>
+
+  <h2>コマ振替システム</h2>
+  <p>ご自身のコマを、空いている時間帯にドラッグ＆ドロップして振替申請を行ってください。</p>
+  <div id='calendar'></div>
+
+  <div id="transferModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal()">&times;</span>
+      <h3>振替リクエスト</h3>
+      <p><strong>元のコマ:</strong> <span id="originalEventTitle"></span></p>
+      <p><strong>元の時間:</strong> <span id="originalEventTime"></span></p>
+      <p><strong>変更後の時間:</strong> <span id="newEventTime"></span></p>
+      <hr>
+      <input type="text" id="studentName" placeholder="生徒様のお名前（必須）"><br><br>
+      <input type="email" id="studentEmail" placeholder="保護者様のメールアドレス（必須）"><br><br>
+      <textarea id="comment" placeholder="コメント（任意）"></textarea><br><br>
+      <button id="submitRequest">この内容でリクエストを送信</button>
+    </div>
+  </div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const calendarEl = document.getElementById('calendar');
+  let selectedEvent = null;
+  let newDateTimeInfo = null;
+
+  const calendar = new FullCalendar.Calendar(calendarEl, {
+    initialView: 'timeGridWeek',
+    headerToolbar: {
+      left: 'prev,next today',
+      center: 'title',
+      right: 'dayGridMonth,timeGridWeek,timeGridDay'
+    },
+    locale: 'ja',
+    allDaySlot: false,
+    slotMinTime: "14:00:00",
+    slotMaxTime: "22:00:00",
+    events: '/api/lessons',
+    editable: true,
+    eventDrop: function(info) {
+      // 空き時間へのドロップかチェック（簡易版）
+      // 本格的にはサーバー側で厳密にチェックする必要があります
+      if (!confirm(info.event.title + " をこの時間に変更しますか？")) {
+        info.revert();
+        return;
+      }
+      
+      selectedEvent = info.oldEvent; // ★変更前のイベント情報を保持
+      newDateTimeInfo = info.event;
+      openModal();
+    }
+  });
+
+  calendar.render();
+
+  // --- モーダル関連 ---
+  const modal = document.getElementById('transferModal');
+  const modalStudentName = document.getElementById('studentName');
+  
+  window.openModal = function() {
+    document.getElementById('originalEventTitle').innerText = selectedEvent.title;
+    document.getElementById('originalEventTime').innerText = selectedEvent.start.toLocaleString();
+    document.getElementById('newEventTime').innerText = newDateTimeInfo.start.toLocaleString();
+    // 生徒名を自動入力
+    modalStudentName.value = selectedEvent.extendedProps.student || '';
+    modal.style.display = 'block';
+  }
+
+  window.closeModal = function() {
+    modal.style.display = 'none';
+    calendar.refetchEvents(); // カレンダーを再読み込みして元の状態に戻す
+  }
+
+  // 送信ボタン
+  document.getElementById('submitRequest').addEventListener('click', function(){
+      const studentName = document.getElementById('studentName').value;
+      const studentEmail = document.getElementById('studentEmail').value;
+      const comment = document.getElementById('comment').value;
+
+      if (!studentName || !studentEmail) {
+          alert('お名前とメールアドレスは必須です。');
+          return;
+      }
+      
+      // ★ 送信するデータを拡張
+      const requestData = {
+          student_name: studentName,
+          student_email: studentEmail,
+          comment: comment,
+          original_event: {
+              id: selectedEvent.id, // ★ 元のイベントID
+              title: selectedEvent.title,
+              start: selectedEvent.startStr,
+          },
+          new_start: newDateTimeInfo.startStr,
+          new_end: newDateTimeInfo.endStr, // ★ 新しい終了時間
+      };
+
+      fetch('/api/request_transfer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestData)
+      })
+      .then(response => response.json())
+      .then(data => {
+          alert(data.message);
+          if(data.status === 'success') {
+              closeModal();
+          }
+      });
+  });
+});
+</script>
+
+</body>
+</html>
